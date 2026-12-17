@@ -30,8 +30,26 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
+      - name: Detect Gradle version
+        id: gradle-ver
+        run: |
+          if [ -f gradle/wrapper/gradle-wrapper.properties ]; then
+            VER=$(grep -oE 'gradle-[0-9]+\.[0-9]+(\.[0-9]+)?' gradle/wrapper/gradle-wrapper.properties | head -n1 | sed 's/gradle-//')
+          fi
+          if [ -z "$VER" ]; then
+            if grep -qE "agp\s*=\s*['\"]9\." gradle/libs.versions.toml 2>/dev/null; then
+              VER="current"
+            else
+              VER="8.14.9"
+            fi
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "Detected Gradle version: $VER"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ steps.gradle-ver.outputs.version }}
 
       - name: Prepare debug keystore
         run: |
@@ -43,11 +61,8 @@ jobs:
             fi
           fi
 
-      - name: Grant execute permission for Gradle wrapper
-        run: chmod +x gradlew
-
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
